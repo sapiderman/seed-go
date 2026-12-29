@@ -3,18 +3,16 @@ package static
 import (
 	"embed"
 	"io/fs"
+	"log/slog"
 	"os"
 	"strings"
 
 	"net/http"
-
-	log "github.com/sirupsen/logrus"
 )
 
 var (
 	//go:embed swagger
 	EmbedFs embed.FS
-	aLog    = log.WithField("module", "swagger")
 )
 
 // FileData is the file type
@@ -25,12 +23,12 @@ type FileData struct {
 
 // GetFileSystem returns the embedded filesystem
 func GetFileSystem() http.FileSystem {
-	logf := aLog.WithField("fn", "GetFileSystem")
+	logf := slog.With("module", "swagger", "fn", "GetFileSystem")
 
-	logf.Print("using embed mode")
+	logf.Info("using embed mode")
 	fsys, err := fs.Sub(EmbedFs, "static")
 	if err != nil {
-		logf.Error(err)
+		logf.Error("sub filesystem failed", "err", err)
 		panic(err)
 	}
 
@@ -48,8 +46,8 @@ func IsDir(path string) bool {
 
 // GetPathTree reads the directory tree
 func GetPathTree(path string) []string {
-	logf := aLog.WithField("fn", "GetFileSystem")
-	logf.Infof("Into %s", path)
+	logf := slog.With("module", "swagger", "fn", "GetPathTree")
+	logf.Info("reading path", "path", path)
 
 	var entries []os.DirEntry
 	var err error
@@ -60,10 +58,10 @@ func GetPathTree(path string) []string {
 	}
 	ret := make([]string, 0)
 	if err != nil {
-		logf.Error("err: ", err)
+		logf.Error("read dir failed", "err", err)
 		return ret
 	}
-	logf.Infof("Path %s %d entries", path, len(entries))
+	logf.Info("path entries", "path", path, "entries", len(entries))
 	for _, e := range entries {
 		if e.IsDir() {
 			ret = append(ret, "[DIR]"+path+"/"+e.Name())

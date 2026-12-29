@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log/slog"
 	"net/http"
 
 	"encoding/json"
@@ -32,23 +33,17 @@ type Address struct {
 
 // CallBackKredini implements kredini call back
 func (h *Handlers) CallBackKredini(w http.ResponseWriter, r *http.Request) {
-	logf := hLog.WithField("fn", "CallBackKredini()")
+	logf := slog.With("module", "handlers", "fn", "CallBackKredini()")
 
 	callback := CallbackPayload{}
 	err := json.NewDecoder(r.Body).Decode(&callback)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("bad payload", "err", err)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	err = helpers.ValidateInput(r.Context(), callback)
-	if err != nil {
-		logf.Error(err)
-		return
-	}
-
-	logf.Info("*** received: ", callback)
+	logf.Info("*** received", "callback", callback)
 
 	helpers.HTTPResponseBuilder(r.Context(), w, r, http.StatusOK, "Kredini Callback", nil)
 }
@@ -60,23 +55,17 @@ type allowed struct {
 
 // TransactionEngine mocking transaction engine
 func (h *Handlers) TransactionEngine(w http.ResponseWriter, r *http.Request) {
-	logf := hLog.WithField("fn", "TransactionEngine()")
+	logf := slog.With("module", "handlers", "fn", "TransactionEngine()")
 
 	callback := CallbackPayload{}
 	err := json.NewDecoder(r.Body).Decode(&callback)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("bad payload", "err", err)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// err = helpers.ValidateInput(r.Context(), callback)
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	return
-	// }
-
-	logf.Info("*** received: ", callback)
+	logf.Info("*** received", "callback", callback)
 
 	data := allowed{
 		Eligible:        true,
@@ -146,22 +135,17 @@ type EmergencyContact struct {
 
 // Onboarding mocking engine
 func (h *Handlers) Onboarding(w http.ResponseWriter, r *http.Request) {
-	logf := hLog.WithField("fn", "Onboarding()")
+	logf := slog.With("module", "handlers", "fn", "Onboarding()")
 
 	payload := transationEnquiry{}
 	err := json.NewDecoder(r.Body).Decode(&payload)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("bad payload", "err", err)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// err = helpers.ValidateInput(r.Context(), callback)
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	return
-
-	logf.Info("*** received: ", payload)
+	logf.Info("*** received", "payload", payload)
 
 	data := make(map[string]interface{})
 	data["enabled"] = true

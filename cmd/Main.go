@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/sapiderman/seed-go/internal"
-	log "github.com/sirupsen/logrus"
+	"github.com/sapiderman/seed-go/internal/logger"
 )
 
 var (
@@ -18,9 +19,8 @@ var (
 
 func init() {
 	fmt.Println(spashScreen)
-	log.Info("intializing")
-	log.SetFormatter(&log.JSONFormatter{})
-	log.SetLevel(log.DebugLevel)
+	logger.Setup()
+	slog.Info("intializing")
 }
 
 // Main entry point

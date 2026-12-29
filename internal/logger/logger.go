@@ -1,32 +1,42 @@
 package logger
 
 import (
+	"log/slog"
+	"os"
 	"strings"
 
-	log "github.com/sirupsen/logrus"
-	"github.com/spf13/viper"
+	"github.com/sapiderman/seed-go/internal/config"
 )
+
+// level is shared by the JSON handler so ConfigureLogging applies to all loggers.
+var level = new(slog.LevelVar)
+
+// Setup installs the JSON logger used by the service.
+func Setup() {
+	level.Set(slog.LevelDebug)
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
+}
 
 // ConfigureLogging set logging lever from config
 func ConfigureLogging() {
-	lLevel := viper.Get("server.log.level").(string)
-	log.SetFormatter(&log.JSONFormatter{})
-	log.Info("Setting log level to: ", lLevel)
+	lLevel := config.C.Server.LogLevel
+
+	lvl := slog.LevelError
 	switch strings.ToUpper(lLevel) {
-	default:
-		log.Info("Unknown level [", lLevel, "]. Log level set to ERROR")
-		log.SetLevel(log.ErrorLevel)
 	case "TRACE":
-		log.SetLevel(log.TraceLevel)
+		lvl = slog.LevelDebug - 4
 	case "DEBUG":
-		log.SetLevel(log.DebugLevel)
+		lvl = slog.LevelDebug
 	case "INFO":
-		log.SetLevel(log.InfoLevel)
+		lvl = slog.LevelInfo
 	case "WARN":
-		log.SetLevel(log.WarnLevel)
-	case "ERROR":
-		log.SetLevel(log.ErrorLevel)
-	case "FATAL":
-		log.SetLevel(log.FatalLevel)
+		lvl = slog.LevelWarn
+	case "ERROR", "FATAL":
+		lvl = slog.LevelError
+	default:
+		slog.Warn("Unknown level, log level set to ERROR", "level", lLevel)
 	}
+	level.Set(lvl)
+
+	slog.Info("Setting log level to", "level", lLevel)
 }

@@ -1,39 +1,86 @@
 package config
 
 import (
-	"strings"
-
-	log "github.com/sirupsen/logrus"
-	"github.com/spf13/viper"
+	"fmt"
+	"os"
+	"strconv"
 )
 
-// LoadConfig loads configuration file
-func InitConfig() (*viper.Viper, error) {
+// Config holds runtime settings, read from environment variables.
+type Config struct {
+	App struct {
+		Version string
+	}
+	Server struct {
+		Host           string
+		Port           string
+		LogLevel       string
+		WriteTimeout   int
+		ReadTimeout    int
+		RequestTimeout int
+	}
+	PSQL struct {
+		DBName string
+		User   string
+		Pass   string
+		Host   string
+		Port   string
+	}
+	JWT struct {
+		AccessKey  string
+		RefreshKey string
+	}
+}
 
-	log.Info("loading config...")
+// C is the loaded configuration.
+var C Config
 
-	v := viper.New()
+// Load reads configuration from environment variables into C.
+func Load() error {
+	C = Config{}
+	C.App.Version = getenv("APP_VERSION", "0.0.1")
 
-	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	viper.AutomaticEnv()
+	C.Server.Host = getenv("SERVER_HOST", "localhost")
+	C.Server.Port = getenv("SERVER_PORT", "7001")
+	C.Server.LogLevel = getenv("SERVER_LOG_LEVEL", "debug")
+	var err error
+	if C.Server.WriteTimeout, err = getenvInt("SERVER_TIMEOUT_WRITE", 15); err != nil {
+		return err
+	}
+	if C.Server.ReadTimeout, err = getenvInt("SERVER_TIMEOUT_READ", 15); err != nil {
+		return err
+	}
+	if C.Server.RequestTimeout, err = getenvInt("SERVER_REQUEST_TIMEOUT", 30); err != nil {
+		return err
+	}
 
-	viper.SetDefault("app.version", "0.0.1")
+	C.PSQL.DBName = getenv("PSQL_DBNAME", "mydb")
+	C.PSQL.User = getenv("PSQL_USER", "seeduser")
+	C.PSQL.Pass = getenv("PSQL_PASS", "seeduser123")
+	C.PSQL.Host = getenv("PSQL_HOST", "localhost")
+	C.PSQL.Port = getenv("PSQL_PORT", "5432")
 
-	viper.SetDefault("server.host", "localhost")
-	viper.SetDefault("server.port", "7001")
-	viper.SetDefault("server.log.level", "debug") // valid values are trace, debug, info, warn, error, fatal
-	viper.SetDefault("server.timeout.write", "15")
-	viper.SetDefault("server.timeout.read", "15")
-	viper.SetDefault("server.request.timeout", "30") // in seconds
+	C.JWT.AccessKey = getenv("JWT_ACCESSKEY", "sample_key")
+	C.JWT.RefreshKey = getenv("JWT_REFRESHKEY", "sample_key")
 
-	viper.SetDefault("psql.dbname", "mydb")
-	viper.SetDefault("psql.user", "seeduser")
-	viper.SetDefault("psql.pass", "seeduser123")
-	viper.SetDefault("psql.host", "localhost")
-	viper.SetDefault("psql.port", "5432")
+	return nil
+}
 
-	viper.SetDefault("jwt.accessKey", "sample_key")
-	viper.SetDefault("jwt.refreshKey", "sample_key")
+func getenv(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
 
-	return v, nil
+func getenvInt(key string, def int) (int, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, fmt.Errorf("config %s: %w", key, err)
+	}
+	return n, nil
 }

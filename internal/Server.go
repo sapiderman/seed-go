@@ -3,27 +3,22 @@ package internal
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/sapiderman/seed-go/internal/config"
 	"github.com/sapiderman/seed-go/internal/connector"
 	"github.com/sapiderman/seed-go/internal/handlers"
+	"github.com/sapiderman/seed-go/internal/logger"
+	"github.com/sapiderman/seed-go/internal/middlewares"
 	"github.com/sapiderman/seed-go/internal/router"
-	"github.com/spf13/viper"
-
-	log "github.com/sirupsen/logrus"
 )
 
 var (
-	srvLog = log.WithField("module", "server")
-
-	//
-	cfg *viper.Viper
 	// StartUpTime records first ime up
 	startUpTime time.Time
 	// ServerVersion is a semver versioning
@@ -36,41 +31,34 @@ var (
 	appHandlers *handlers.Handlers
 	// Address of server
 	address string
-	// Repo is the database object
-	// sqxRepo *connector.DbPool
 	// Pgx Deriver
 	pgxRepo *connector.PgxPool
-
-	// additional components here
-	// Monitor	*Monitor
-	// MessageQ *MessageQ
 )
 
 // InitializeServer initializes all server connections
 func InitializeServer() error {
-	logf := srvLog.WithField("fn", "InitializeServer")
+	logf := slog.With("module", "server", "fn", "InitializeServer")
 
 	startUpTime = time.Now()
 
-	cfg, _ = config.InitConfig()
-	serverVersion = cfg.Get("app.version").(string)
-
-	appRouter = router.NewRouter()
-	appRouter.Router = mux.NewRouter()
-
-	logf.Info("connecting database...")
-	// db, err := connector.SqlxNewInstance()
-	// if err != nil {
-	// 	return err
-	// }
-	// sqxRepo = db
-
-	ctx := context.Background()
-	repo, err := connector.PgxNewConnection(ctx, cfg)
-	if err != nil {
-		logf.Error(err)
+	if err := config.Load(); err != nil {
 		return err
 	}
+	logger.ConfigureLogging()
+	serverVersion = config.C.App.Version
+
+	appRouter = router.NewRouter()
+	appRouter.Router = http.NewServeMux()
+
+	logf.Info("connecting database...")
+
+	ctx := context.Background()
+	repo, err := connector.PgxNewConnection(ctx)
+	if err != nil {
+		logf.Error("database connection failed", "err", err)
+		return err
+	}
+	pgxRepo = repo
 
 	appHandlers = handlers.NewHandlers(repo)
 	appRouter.Handlers = appHandlers
@@ -78,13 +66,17 @@ func InitializeServer() error {
 	logf.Info("initializing routes...")
 	router.InitRoutes(appRouter)
 
-	address = fmt.Sprintf("%s:%s", cfg.Get("server.host").(string), cfg.Get("server.port").(string))
+	address = fmt.Sprintf("%s:%s", config.C.Server.Host, config.C.Server.Port)
 	HTTPServer = &http.Server{
 		Addr:         address,
-		WriteTimeout: time.Second * 15, // Good practice to set timeouts to avoid Slowloris attacks.
-		ReadTimeout:  time.Second * 15,
+		WriteTimeout: time.Duration(config.C.Server.WriteTimeout) * time.Second,
+		ReadTimeout:  time.Duration(config.C.Server.ReadTimeout) * time.Second,
 		IdleTimeout:  time.Second * 60,
-		Handler:      appRouter.Router, // Pass our instance of gorilla/mux in.
+		Handler: middlewares.ContextStart(
+			middlewares.MyLogger(
+				middlewares.ContextEnd(appRouter.Router),
+			),
+		),
 	}
 
 	return nil
@@ -92,11 +84,10 @@ func InitializeServer() error {
 
 // shutdownServer handles shutdown gracefully, clossing connections, flushing caches etc.
 func shutdownServer() error {
-	logf := srvLog.WithField("fn", "shutdownServer")
+	logf := slog.With("module", "server", "fn", "shutdownServer")
 
 	ctx := context.Background()
 
-	// sqxRepo.CloseConnection()
 	pgxRepo.PgxCloseConnection(ctx)
 
 	logf.Info("done: db closed")
@@ -108,21 +99,22 @@ func shutdownServer() error {
 func StartServer() {
 
 	var wait time.Duration
-	logf := srvLog.WithField("fn", "StartServer")
+	logf := slog.With("module", "server", "fn", "StartServer")
 
 	logf.Info("initializing server...")
 	err := InitializeServer()
 	if err != nil {
-		logf.Error(err)
+		logf.Error("initialization failed", "err", err)
+		os.Exit(1)
 	}
 	defer shutdownServer()
 
 	logf.Info("starting server...")
-	logf.Info("App version: ", serverVersion, ", listening at: ", address)
+	logf.Info("server config", "app_version", serverVersion, "address", address)
 	// Run our server in a goroutine so that it doesn't block.
 	go func() {
 		if err := HTTPServer.ListenAndServe(); err != nil {
-			logf.Error(err)
+			logf.Error("http server error", "err", err)
 		}
 	}()
 

@@ -3,11 +3,10 @@ package connector
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	"github.com/jackc/pgx/v4/pgxpool"
-	"github.com/spf13/viper"
-
-	log "github.com/sirupsen/logrus"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sapiderman/seed-go/internal/config"
 )
 
 // PgxPool is the Pgx connection pool
@@ -15,21 +14,20 @@ type PgxPool struct {
 	pool *pgxpool.Pool
 }
 
-var (
-	pgxLog = log.WithField("module", "pgx")
-)
-
 // PgxNewConnection initialize connection pol
-func PgxNewConnection(ctx context.Context, cfg *viper.Viper) (*PgxPool, error) {
-	logf := pgxLog.WithField("fn", "PgxNewConnection")
+func PgxNewConnection(ctx context.Context) (*PgxPool, error) {
+	logf := slog.With("module", "pgx", "fn", "PgxNewConnection")
 
 	pgxConnectorStr := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s",
-		cfg.GetString("psql.host"), cfg.Get("psql.port"), cfg.Get("psql.user"), cfg.Get("psql.pass"), cfg.Get("psql.dbname"))
+		config.C.PSQL.Host, config.C.PSQL.Port, config.C.PSQL.User, config.C.PSQL.Pass, config.C.PSQL.DBName)
 
-	conn, err := pgxpool.Connect(ctx, pgxConnectorStr)
+	conn, err := pgxpool.New(ctx, pgxConnectorStr)
+	if err == nil {
+		err = conn.Ping(ctx)
+	}
 	if err != nil {
-		logf.Error(err)
-		return nil, nil
+		logf.Error("connect failed", "err", err)
+		return nil, err
 	}
 
 	pg := PgxPool{pool: conn}
@@ -45,10 +43,10 @@ func (p *PgxPool) PgxCloseConnection(ctx context.Context) error {
 
 // InsertUser inserts a single user to the database
 func (p *PgxPool) InsertUser(ctx context.Context, users *NewUser) error {
-	logf := sqlxLog.WithField("fn", "InsertUser")
+	logf := slog.With("module", "pgx", "fn", "InsertUser")
 
 	if _, err := p.pool.Exec(ctx, `insert into shortened_urls(id, url) values ($1, $2)	on conflict (id) do update set url=excluded.url`, users); err != nil {
-		logf.Error(err)
+		logf.Error("insert user failed", "err", err)
 		return err
 	}
 
@@ -57,16 +55,16 @@ func (p *PgxPool) InsertUser(ctx context.Context, users *NewUser) error {
 
 // CreateAllTables queries for a user name
 func (p *PgxPool) CreateAllTables(ctx context.Context) ([]Device, error) {
-	logf := pgxLog.WithField("fn", "CreateAllTables")
+	logf := slog.With("module", "pgx", "fn", "CreateAllTables")
 
 	_, err := p.pool.Exec(ctx, createTblUsersSQL)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("create users table failed", "err", err)
 		return nil, err
 	}
 	_, err = p.pool.Exec(ctx, createTblDevicesSQL)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("create devices table failed", "err", err)
 		return nil, err
 	}
 
@@ -76,41 +74,21 @@ func (p *PgxPool) CreateAllTables(ctx context.Context) ([]Device, error) {
 
 // InsertDevice inserts a single user to the database
 func (p *PgxPool) InsertDevice(ctx context.Context, users *NewUser) error {
-	// logf := sqlxLog.WithField("fn", "InsertDevice")
-
-	// _, err := p.conn.
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	return err
-	// }
-
 	return nil
 }
 
 // InsertArticle inserts a single user to the database
 func (p *PgxPool) InsertArticle(ctx context.Context, users *NewUser) error {
-	// logf := sqlxLog.WithField("fn", "InsertArticle")
-
-	// _, err := p.conn.
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	return err
-	// }
-
 	return nil
 }
 
 // FindUserName queries for a user name
 func (p *PgxPool) FindUserName(ctx context.Context, users *NewUser) error {
-	// logf := pgxLog.WithField("fn", "FindUserName")
-
 	return nil
 }
 
 // ListAllUsers queries for a user name
 func (p *PgxPool) ListAllUsers(ctx context.Context) ([]User, error) {
-	// logf := pgxLog.WithField("fn", "ListAllUsers")
-
 	users := []User{}
 
 	return users, nil
@@ -118,11 +96,11 @@ func (p *PgxPool) ListAllUsers(ctx context.Context) ([]User, error) {
 
 // ListAllDevices queries for a user name
 func (p *PgxPool) ListAllDevices(ctx context.Context) ([]Device, error) {
-	logf := pgxLog.WithField("fn", "ListAllDevices")
+	logf := slog.With("module", "pgx", "fn", "ListAllDevices")
 
 	_, err := p.pool.Exec(ctx, `SELECT * FROM devices`)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("list devices failed", "err", err)
 		return nil, err
 	}
 
@@ -132,7 +110,5 @@ func (p *PgxPool) ListAllDevices(ctx context.Context) ([]Device, error) {
 
 // ListAllArticles queries for a user name
 func (p *PgxPool) ListAllArticles(ctx context.Context) error {
-	// logf := pgxLog.WithField("fn", "ListAllArticles")
-
 	return nil
 }

@@ -1,10 +1,10 @@
 package middlewares
 
 import (
+	"log/slog"
 	"net/http"
 
 	contextkeys "github.com/sapiderman/seed-go/internal/contextKeys"
-	log "github.com/sirupsen/logrus"
 )
 
 // ContextEnd closes the log with last requestid
@@ -15,6 +15,6 @@ func ContextEnd(next http.Handler) http.Handler {
 		requestID := ctx.Value(contextkeys.XRequestID).(string)
 
 		next.ServeHTTP(w, r)
-		log.Debug("Done with http.request-id: ", requestID)
+		slog.Debug("Done with http.request-id", "request-id", requestID)
 	})
 }

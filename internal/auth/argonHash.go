@@ -6,15 +6,13 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
-
-	log "github.com/sirupsen/logrus"
 
 	"golang.org/x/crypto/argon2"
 )
 
 var (
-	aLog                   = log.WithField("go", "argon2")
 	errInvalidHash         = errors.New("the encoded hash is not in the correct format")
 	errIncompatibleVersion = errors.New("incompatible version of argon2")
 )
@@ -35,7 +33,7 @@ type passwordConfig struct {
 
 // GenerateHash creates the key train
 func GenerateHash(password string) (encodedHash string, err error) {
-	logf := aLog.WithField("fn", "GenerateHash")
+	logf := slog.With("go", "argon2", "fn", "GenerateHash")
 
 	p := &passwordConfig{
 		memory:      64 * 1024,
@@ -47,7 +45,7 @@ func GenerateHash(password string) (encodedHash string, err error) {
 
 	salt, err := generateRandomBytes(p.saltLength)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("generate salt failed", "err", err)
 		return "", err
 	}
 
@@ -64,12 +62,12 @@ func GenerateHash(password string) (encodedHash string, err error) {
 }
 
 func generateRandomBytes(n uint32) ([]byte, error) {
-	logf := aLog.WithField("fn", "generateRandomBytes")
+	logf := slog.With("go", "argon2", "fn", "generateRandomBytes")
 
 	b := make([]byte, n)
 	_, err := rand.Read(b)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("random bytes failed", "err", err)
 		return nil, err
 	}
 
@@ -78,13 +76,13 @@ func generateRandomBytes(n uint32) ([]byte, error) {
 
 // ComparePasswordAndHash compares plaintext and its store hash
 func ComparePasswordAndHash(password, encodedHash string) (match bool, err error) {
-	logf := aLog.WithField("fn", "ComparePasswordAndHash")
+	logf := slog.With("go", "argon2", "fn", "ComparePasswordAndHash")
 
 	// Extract the parameters, salt and derived key from the encoded password
 	// hash.
 	p, salt, hash, err := decodeHash(encodedHash)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("decode hash failed", "err", err)
 		return false, err
 	}
 
@@ -101,7 +99,7 @@ func ComparePasswordAndHash(password, encodedHash string) (match bool, err error
 }
 
 func decodeHash(encodedHash string) (p *passwordConfig, salt, hash []byte, err error) {
-	logf := aLog.WithField("fn", "decodeHash")
+	logf := slog.With("go", "argon2", "fn", "decodeHash")
 
 	vals := strings.Split(encodedHash, "$")
 	if len(vals) != 6 {
@@ -111,7 +109,7 @@ func decodeHash(encodedHash string) (p *passwordConfig, salt, hash []byte, err e
 	var version int
 	_, err = fmt.Sscanf(vals[2], "v=%d", &version)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("parse version failed", "err", err)
 		return nil, nil, nil, err
 	}
 	if version != argon2.Version {
@@ -121,20 +119,20 @@ func decodeHash(encodedHash string) (p *passwordConfig, salt, hash []byte, err e
 	p = &passwordConfig{}
 	_, err = fmt.Sscanf(vals[3], "m=%d,t=%d,p=%d", &p.memory, &p.iterations, &p.parallelism)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("parse params failed", "err", err)
 		return nil, nil, nil, err
 	}
 
 	salt, err = base64.RawStdEncoding.DecodeString(vals[4])
 	if err != nil {
-		logf.Error(err)
+		logf.Error("decode salt failed", "err", err)
 		return nil, nil, nil, err
 	}
 	p.saltLength = uint32(len(salt))
 
 	hash, err = base64.RawStdEncoding.DecodeString(vals[5])
 	if err != nil {
-		logf.Error(err)
+		logf.Error("decode hash failed", "err", err)
 		return nil, nil, nil, err
 	}
 	p.keyLength = uint32(len(hash))
