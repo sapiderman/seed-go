@@ -1,15 +1,8 @@
 package web
 
-import (
-	"embed"
-	"net/http"
-)
+import "embed"
 
-var (
-	// go:embed web
-	StaticWeb embed.FS
-)
-
-func DoWebStatic(w http.ResponseWriter, req *http.Request) {
-
-}
+// StaticWeb holds the files served under /web/.
+//
+//go:embed index.html 404.html cover.html static
+var StaticWeb embed.FS

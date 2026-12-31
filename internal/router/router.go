@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/sapiderman/seed-go/internal/handlers"
+	"github.com/sapiderman/seed-go/static"
+	"github.com/sapiderman/seed-go/static/web"
 )
 
 // Router is a wrapper for all the router connections
@@ -44,6 +46,7 @@ func InitRoutes(router *Router) {
 	r.HandleFunc("POST /v1/checkout/inquiry", rh.TransactionEngine)
 	r.HandleFunc("POST /v1/onboarding", rh.Onboarding)
 
-	// static file handler
-	r.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("./web"))))
+	// static file handlers, embedded under static/
+	r.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.FS(web.StaticWeb))))
+	r.Handle("/docs/", http.StripPrefix("/docs/", http.FileServer(static.GetFileSystem())))
 }

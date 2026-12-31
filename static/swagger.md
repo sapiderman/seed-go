@@ -8,9 +8,9 @@ API documentations using OpenAPI specification. Swagger is a set of open-source 
 
 The APIs are defined here. This is read by the swagger-ui generator.
 
-## Go-resource
+## Embedding
 
-The static files are stuffed into a single go file to include into the compiled image. Go-resource is a utility to stuff the resources into a golang source file.
+The files under `static/swagger` are embedded into the binary with `//go:embed` (see `static/static.go`) and served at `/docs/`. Keep `.map` source maps out of `static/`: browsers fetch them only with DevTools open, and they add ~18 MB to the binary.
 
 ## References
 

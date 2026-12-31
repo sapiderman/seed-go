@@ -25,6 +25,10 @@ func TestInitRoutes(t *testing.T) {
 		{"GET", "/v1/hello", "", http.StatusOK},
 		{"POST", "/v1/hello", "", http.StatusMethodNotAllowed},
 		{"POST", "/v1/callback/kredini", "{", http.StatusBadRequest},
+		{"GET", "/docs/", "", http.StatusOK},
+		{"GET", "/web/", "", http.StatusOK},
+		{"GET", "/web/static/css/bootstrap.min.css", "", http.StatusOK},
+		{"GET", "/web/missing.html", "", http.StatusNotFound},
 		{"GET", "/nonexistent", "", http.StatusNotFound},
 	}
 	for _, tc := range cases {

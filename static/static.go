@@ -26,7 +26,7 @@ func GetFileSystem() http.FileSystem {
 	logf := slog.With("module", "swagger", "fn", "GetFileSystem")
 
 	logf.Info("using embed mode")
-	fsys, err := fs.Sub(EmbedFs, "static")
+	fsys, err := fs.Sub(EmbedFs, "swagger")
 	if err != nil {
 		logf.Error("sub filesystem failed", "err", err)
 		panic(err)
