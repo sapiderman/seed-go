@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"encoding/json"
@@ -38,54 +39,33 @@ func (h *Handlers) ListDevices(w http.ResponseWriter, r *http.Request) {
 
 // AddDevice adds a device to database
 func (h *Handlers) AddDevice(w http.ResponseWriter, r *http.Request) {
-	logf := hLog.WithField("fn", "AddDevice()")
+	logf := slog.With("module", "handlers", "fn", "AddDevice()")
 
 	newDevice := connector.Device{}
 	err := json.NewDecoder(r.Body).Decode(&newDevice)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("bad payload", "err", err)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-
-	err = helpers.ValidateInput(r.Context(), newDevice)
-	if err != nil {
-		logf.Error(err)
-		return
-	}
-
-	// err = h.repo.InsertDevice(&newDevice)
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	w.WriteHeader(http.StatusInternalServerError)
-	// 	return
-	// }
 }
 
 // AddUser registers new users
 func (h *Handlers) AddUser(w http.ResponseWriter, r *http.Request) {
-	logf := hLog.WithField("fn", "AddUser()")
+	logf := slog.With("module", "handlers", "fn", "AddUser()")
 
 	newuser := connector.NewUser{}
 	err := json.NewDecoder(r.Body).Decode(&newuser)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("bad payload", "err", err)
 		helpers.HTTPResponseBuilder(r.Context(), w, r, http.StatusBadRequest, "Bad payload", nil)
 		return
 	}
 
-	err = helpers.ValidateInput(r.Context(), newuser)
+	err = validateNewUser(&newuser)
 	if err != nil {
-		logf.Error(err)
+		logf.Error("validation failed", "err", err)
 		helpers.HTTPResponseBuilder(r.Context(), w, r, http.StatusBadRequest, "Missing or wrong parameters", nil)
 		return
 	}
-
-	// err = h.repo.InsertUser(&newuser)
-	// if err != nil {
-	// 	logf.Error(err)
-	// 	helpers.HTTPResponseBuilder(r.Context(), w, r, http.StatusInternalServerError, "", nil)
-	// 	return
-	// }
-
 }

@@ -1,18 +1,56 @@
 package handlers
 
 import (
-	"github.com/nelkinda/health-go"
-	"github.com/nelkinda/health-go/checks/sysinfo"
-	"github.com/nelkinda/health-go/checks/uptime"
+	"encoding/json"
+	"net/http"
+	"os"
+	"time"
 )
 
-// NewHealth returns a new instance of health service
-func NewHealth() *health.Service {
+var startTime = time.Now()
 
-	return health.New(
-		health.Health{Version: "1", ReleaseID: "1.0.0-SNAPSHOT"},
-		uptime.System(),
-		uptime.Process(),
-		sysinfo.Health(),
-	)
+// Health is the health check service
+type Health struct{}
+
+// NewHealth returns a new instance of health service
+func NewHealth() *Health {
+	return &Health{}
+}
+
+// Handler reports process uptime and hostname
+func (h *Health) Handler(w http.ResponseWriter, r *http.Request) {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	hostname, err := os.Hostname()
+	if err != nil {
+		hostname = "unknown"
+	}
+
+	resp := map[string]interface{}{
+		"status":    "pass",
+		"version":   "1",
+		"releaseId": "1.0.0-SNAPSHOT",
+		"checks": map[string]interface{}{
+			"uptime": []map[string]interface{}{
+				{
+					"componentType": "process",
+					"observedValue": time.Since(startTime).Seconds(),
+					"observedUnit":  "s",
+					"status":        "pass",
+					"time":          now,
+				},
+			},
+			"hostname": []map[string]interface{}{
+				{
+					"componentId":   "hostname",
+					"componentType": "system",
+					"observedValue": hostname,
+					"status":        "pass",
+					"time":          now,
+				},
+			},
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

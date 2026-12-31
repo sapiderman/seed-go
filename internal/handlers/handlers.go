@@ -1,16 +1,9 @@
 package handlers
 
-import (
-	"github.com/sapiderman/seed-go/internal/connector"
-	log "github.com/sirupsen/logrus"
-)
-
-// handler loggin
-var hLog = log.WithField("module", "handlers")
+import "github.com/sapiderman/seed-go/internal/connector"
 
 // Handlers wraps all needed connectors
 type Handlers struct {
-	// repo *connector.DbPool
 	repo *connector.PgxPool
 }
 

@@ -2,7 +2,7 @@
 #############################
 # BUILDing the docker image
 #############################
-FROM golang:alpine as builder
+FROM golang:1.27-alpine as builder
 LABEL maintainer="https://github.com/sapiderman/seed-go"
 
 ENV CGO_ENABLED=0 \

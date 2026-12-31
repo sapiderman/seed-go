@@ -37,9 +37,6 @@ type NewUser struct {
 }
 
 const (
-	// DropAllTblSQL drops all table
-	dropAllTblSQL = `DROP TABLE IF EXISTS users, devices;`
-
 	// CreateTblUsersSQL creates user table
 	createTblUsersSQL = `CREATE TABLE IF NOT EXISTS users (
 	id SERIAL PRIMARY KEY,
@@ -65,18 +62,4 @@ const (
 	push_id VARCHAR,
 	device_id VARCHAR
 	);`
-	// SelectAllUserSQL queries user table
-	// selectAllUserSQL = `SELECT * from users;`
-
-	// SelectAllDeviceSQL queries device table
-	// selectAllDeviceSQL = `SELECT * from devices;`
-
-	// InsertUserSQL adds a user
-	insertUserSQL = `INSERT INTO users 
-(username, phone, email, password, pin, device) 
-VALUES (:username, :phone, :email, :password, :pin, :device);`
-
-	// InsertDeviceSQL adds a devics)
-	InsertDeviceSQL = `INSERT INTO devices (created_at, updated_at, deleted_at, phone_brand, phone_model, push_id, device_id)
-  VALUES (:created_at, :updated_at, :deleted_at, :phone_brand, :phone_model, :push_id, :device_id);`
 )

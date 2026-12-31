@@ -1,11 +1,11 @@
 package middlewares
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
 	contextkeys "github.com/sapiderman/seed-go/internal/contextKeys"
-	log "github.com/sirupsen/logrus"
 )
 
 // sanitizeLogString removes newlines and carriage returns from a string to prevent log forging.
@@ -33,7 +33,7 @@ func MyLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 		if strings.HasPrefix(r.URL.Path, "/docs") {
-			log.Info("skipping /docs logging.")
+			slog.Info("skipping /docs logging.")
 		} else {
 			// Do stuff
 
@@ -43,13 +43,12 @@ func MyLogger(next http.Handler) http.Handler {
 			safePath := sanitizeLogString(r.URL.Path)
 			safeHeader := sanitizeHeaders(r.Header)
 
-			log.WithFields(log.Fields{
-				"method":     r.Method,
-				"path":       safePath,
-				"header":     safeHeader,
-				"request-id": requestID.(string),
-			}).Debug("Logger")
-			//.Info("Logger")
+			slog.Debug("Logger",
+				"method", r.Method,
+				"path", safePath,
+				"header", safeHeader,
+				"request-id", requestID.(string),
+			)
 		}
 		// Call the next handler, which can be another middleware in the chain, or the final handler.
 		next.ServeHTTP(w, r)

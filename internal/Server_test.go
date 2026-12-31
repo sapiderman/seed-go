@@ -5,62 +5,55 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gorilla/mux"
 	"github.com/sapiderman/seed-go/internal/handlers"
 	"github.com/sapiderman/seed-go/internal/router"
-	"github.com/sirupsen/logrus"
 )
 
 func TestAll(t *testing.T) {
 
 	r := router.NewRouter()
-	r.Router = mux.NewRouter()
+	r.Router = http.NewServeMux()
 
-	logrus.SetLevel(logrus.TraceLevel)
-
-	r.Router = mux.NewRouter()
 	h := handlers.NewHealth()
-	appRouter.Router.HandleFunc("/health", h.Handler)
-	HealthCheckTesting(t)
-	NoRouteTesting(t)
+	r.Router.HandleFunc("/health", h.Handler)
+	r.Router.HandleFunc("GET /v1/hello", handlers.Hello)
+	r.Router.HandleFunc("GET /v1/time", handlers.GetTime)
 
-	v1 := appRouter.Router.PathPrefix("/v1").Subrouter()
-	v1.HandleFunc("/hello", handlers.Hello).Methods("GET")
-	v1.HandleFunc("/time", handlers.GetTime).Methods("GET")
-
-	HelloHandlerTesting(t)
-	TimeHandlerTesting(t)
+	HealthCheckTesting(t, r)
+	NoRouteTesting(t, r)
+	HelloHandlerTesting(t, r)
+	TimeHandlerTesting(t, r)
 }
 
-func HealthCheckTesting(t *testing.T) {
+func HealthCheckTesting(t *testing.T, r *router.Router) {
 	t.Log("Testing HealthCheck")
 	recorder := httptest.NewRecorder()
 	healthRequest := httptest.NewRequest("GET", "/health", nil)
-	appRouter.Router.ServeHTTP(recorder, healthRequest)
+	r.Router.ServeHTTP(recorder, healthRequest)
 	if recorder.Code != http.StatusOK {
 		t.Errorf("expecting healthcheck status 200 but %d", recorder.Code)
 		t.FailNow()
 	}
 }
 
-func NoRouteTesting(t *testing.T) {
+func NoRouteTesting(t *testing.T, r *router.Router) {
 
 	t.Log("Testing nonexistent route")
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/nonexistent", nil)
-	appRouter.Router.ServeHTTP(recorder, request)
+	r.Router.ServeHTTP(recorder, request)
 	if recorder.Code == http.StatusOK {
 		t.Errorf("expecting http status 404 but got %d", recorder.Code)
 		t.FailNow()
 	}
 }
 
-func HelloHandlerTesting(t *testing.T) {
+func HelloHandlerTesting(t *testing.T, r *router.Router) {
 
 	t.Log("Testing /v1/hello")
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/v1/hello", nil)
-	appRouter.Router.ServeHTTP(recorder, request)
+	r.Router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
 		t.Errorf("expecting status 200 but got %d", recorder.Code)
 		t.FailNow()
@@ -68,14 +61,14 @@ func HelloHandlerTesting(t *testing.T) {
 
 }
 
-func TimeHandlerTesting(t *testing.T) {
+func TimeHandlerTesting(t *testing.T, r *router.Router) {
 
 	t.Log("Testing /v1/time")
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/v1/time", nil)
-	appRouter.Router.ServeHTTP(recorder, request)
+	r.Router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
-		t.Errorf("expecting http status 200 but got %d", recorder.Code)
+		t.Errorf("expecting status 200 but got %d", recorder.Code)
 		t.FailNow()
 	}
 
